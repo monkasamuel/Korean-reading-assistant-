@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hangul Pad</title>
+<meta name="description" content="Write Korean by hand, see each letter as you go, and look up what it means.">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hangul Pad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-view="write">
+<main id="top">
+  <section id="write" aria-label="Write">
+    <div id="wordbar">
+      <div id="word" lang="ko"></div>
+      <div id="roman" aria-live="polite"></div>
+      <div id="wordtools">
+        <button id="speak" class="icon" aria-label="Hear it">🔊</button>
+        <button id="reset" class="icon" aria-label="Start a new word">✕</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </section>
+  <section id="practice" aria-label="Practice" hidden>
+    <div id="decks" role="group" aria-label="What to practise">
+      <button data-deck="letters">Letters</button><button data-deck="words">Words</button><button data-deck="saved">Saved</button>
+    </div>
+    <div id="card"></div>
+  </section>
+  <section id="letters" aria-label="Letters" hidden></section>
+</main>
+<div id="padarea">
+  <div id="tiles" aria-live="polite"></div>
+  <div id="cands" role="group" aria-label="Other readings"></div>
+  <div id="padwrap">
+    <canvas id="pad" aria-label="Writing area. Write one Korean block at a time."></canvas>
+    <span id="padhint">Write one block here</span>
+  </div>
+  <div id="padtools">
+    <button id="undo">Undo</button>
+    <button id="clear">Clear</button>
+    <button id="next" aria-label="Next block">Next</button>
+    <button id="meaning" class="primary">Meaning</button>
+  </div>
+</div>
+<nav>
+  <button data-go="write" aria-current="page">Write</button>
+  <button data-go="practice">Practice</button>
+  <button data-go="letters">Letters</button>
+</nav>
+<dialog id="sheet" aria-label="Letter details"></dialog>
+</body>
+</html>

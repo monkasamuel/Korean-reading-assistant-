@@ -1,0 +1,36 @@
+# Hangul Pad
+
+Write Korean by hand on your phone. Each letter is recognised and labelled as you draw it, the word is romanised, and one tap shows what it means. Practice decks (letters, beginner words, saved words) bring cards back on a spaced schedule.
+
+It is a static site with no build step or dependencies. It works offline after the first visit, and nothing you write leaves the device.
+
+## Run it
+
+    python -m http.server 8000
+
+Open http://localhost:8000.
+
+## Put it on your phone (GitHub Pages)
+
+1. Push this folder to a GitHub repo.
+2. In the repo: Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+3. Open the Pages address on the phone, then Share → Add to Home Screen (iPhone) or menu → Install app (Android).
+
+## Files
+
+| File | Job |
+|---|---|
+| `recognize.js` | Splits strokes into letters and scores the possible blocks |
+| `jamo.js`, `learned.js` | Letter shapes: textbook ones, and ones taken from real handwriting |
+| `hangul.js` | Builds blocks, Revised Romanization with sound changes |
+| `dictionary.js`, `dict.json` | Lookup, including conjugated verbs and nouns with particles |
+| `letters.js` | Names and sound notes for each letter |
+| `app.js` | Screens, writing pad, practice |
+| `sw.js` | Offline copy. Bump `DICT` after rebuilding `dict.json` |
+
+Run `node test.js` after changes. To rebuild the dictionary, see the top of `tools/build_dict.py`.
+
+## Credits
+
+- Definitions: Korean Learners' Dictionary (한국어기초사전), National Institute of Korean Language, [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/), via [spellcheck-ko](https://github.com/spellcheck-ko/korean-dict-nikl-krdict). `dict.json` is a trimmed conversion under the same licence.
+- Letter shapes in `learned.js`: [Korean Handwriting Strokes](https://huggingface.co/datasets/jbaudanza/korean-handwriting-strokes) by Jonathan Baudanza (hangul.ink), handwriting by Jo YW, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
