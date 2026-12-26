@@ -193,7 +193,7 @@ function strokeSvg(j) {
   svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Stroke order for ${j}, ${list.length} strokes`);
   for (const kind of ['ghost', 'pen', 'num']) list.forEach((s, k) => {
     const n = document.createElementNS(NS, kind === 'num' ? 'text' : 'polyline');
-    if (kind === 'num') { n.setAttribute('x', s[0][0] * 100 - 9); n.setAttribute('y', s[0][1] * 100 - 5); n.textContent = k + 1; }
+    if (kind === 'num') { const same = list.slice(0, k).filter(o => Math.hypot(o[0][0] - s[0][0], o[0][1] - s[0][1]) < .05).length; n.setAttribute('x', s[0][0] * 100 - 9); n.setAttribute('y', s[0][1] * 100 - 5 + same * 13); n.textContent = k + 1; }
     else {
       n.setAttribute('class', kind); n.setAttribute('pathLength', 1);
       n.setAttribute('points', s.map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(' '));
