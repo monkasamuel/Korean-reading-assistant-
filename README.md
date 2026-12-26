@@ -13,7 +13,7 @@ Open http://localhost:8000.
 ## Put it on your phone (GitHub Pages)
 
 1. Push this folder to a GitHub repo.
-2. In the repo: Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+2. In the repo: Settings → Pages → Source → GitHub Actions. Every push to `main` then runs the self-check and publishes the site.
 3. Open the Pages address on the phone, then Share → Add to Home Screen (iPhone) or menu → Install app (Android).
 
 ## Files
