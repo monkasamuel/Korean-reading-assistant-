@@ -1,12 +1,13 @@
 // Offline Hangul stroke recognizer. Splits the strokes of one syllable block into letters by
 // trying every way to cut the stroke sequence, scoring each piece against letter templates and
-// each arrangement against how Hangul blocks are laid out.
+// each arrangement against how Hangul blocks are laid out. An image model (net.js) then weighs in on the whole block.
 import { CONSONANTS, FLAT, TALL } from './jamo.js';
 import { LEARNED } from './learned.js';
-import { compose, DOUBLES, CLUSTERS, COMPOUND_VOWELS } from './hangul.js';
+import { compose, decompose, DOUBLES, CLUSTERS, COMPOUND_VOWELS, VOWELS } from './hangul.js';
+import { look } from './net.js';
 
 // Tuned on real pen recordings plus distorted font strokes.
-export const W = { angle: .5, max: .42, base: .5, part: .042, geo: 1.7, extra: .06, missing: .13, small: .5, lone: .3, half: .25, rare: .25 };
+export const W = { angle: .5, max: .42, base: .5, part: .042, geo: 1.7, extra: .06, missing: .13, small: .5, lone: .3, half: .25, rare: .25, net: .16, cap: 9, joined: .25 };
 const POINTS = 26, MIN_PER_STROKE = 5, KEEP = 4, MAX_STROKES = 5;
 
 function sample(stroke, n) {
@@ -77,7 +78,7 @@ function matches(strokes, type) {
     const d = distance(pts, m.pts) + (m.n > strokes.length ? W.missing * (m.n - strokes.length) : W.extra * (strokes.length - m.n));
     if (!(best.get(m.jamo) <= d)) best.set(m.jamo, d);
   }
-  return [...best].sort((a, b) => a[1] - b[1]).slice(0, KEEP);
+  return best;
 }
 
 const pos = v => Math.max(0, v);
@@ -90,6 +91,11 @@ const LAYOUT = {
     + (p.H ? pos(p.H.x - b.l) + pos(b.t - p.H.t) + pos(p.H.t - b.b) : 0),
   F: (b, p) => pos(p.C.b - b.t) + (p.H ? pos(p.H.y - b.t) : 0) + (p.V ? pos(p.V.y - b.t) + pos(p.V.b - b.b) + pos(p.C.x - b.r) : 0),
   F2: (b, p) => pos(p.F.x - b.l) + pos(p.F.r - b.x) + Math.abs(p.F.y - b.y) * .5,
+};
+// Joined-up letters leave gaps in what has been placed; those cannot be judged.
+const placed = (slot, b, p, s) => {
+  if (slot === 'C2' && !p.C || slot === 'F2' && !p.F || slot === 'F' && !p.C) return 0;
+  return LAYOUT[slot](b, p, s);
 };
 const NEXT = { '': ['C', 'H', 'V'], C: ['C2', 'H', 'V'], C2: ['H', 'V'], H: ['V', 'F'], V: ['F'], F: ['F2'], F2: [] };
 
@@ -113,6 +119,25 @@ export function rarity(words) {
 
 const cache = new WeakMap();
 
+const parted = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, [...k]]));
+const TWO = { C: parted(DOUBLES), H: parted(COMPOUND_VOWELS), F: parted(CLUSTERS) };
+/** The slots a block is written in, e.g. 왔 → C ㅇ, H ㅗ, V ㅏ, F ㅅ, F2 ㅅ. */
+function slotsOf(text) {
+  const [i, v, f] = decompose(text) || (VOWELS.includes(text) ? ['', text, ''] : [text, '', '']);
+  const flat = j => FLAT[j] ? 'H' : 'V', slots = [];
+  if (i) (TWO.C[i] || [i]).forEach((j, k) => slots.push([k ? 'C2' : 'C', j]));
+  if (v) (TWO.H[v] || [v]).forEach(j => slots.push([flat(j), j]));
+  if (f) (TWO.F[f] || [f]).forEach((j, k) => slots.push([k ? 'F2' : 'F', j]));
+  return slots;
+}
+/** Likely blocks according to the image model alone. */
+function guesses(net) {
+  const top = o => Object.entries(o).sort((a, b) => a[1] - b[1]).slice(0, 4), out = [];
+  for (const [i, a] of top(net.start)) for (const [v, b] of top(net.vowel)) for (const [f, c] of top(net.final))
+    if ((i || v) && (!f || i && v)) out.push([i && v ? compose(i, v, f) : i || v, a + b + c]);
+  return out.sort((a, b) => a[1] - b[1]).slice(0, 8).map(g => g[0]);
+}
+
 /** strokes: [[[x,y],...],...] → [{ text, cost, parts: [{slot, jamo, from, to}] }] best first. */
 export function recognize(strokes, rare = () => 0, limit = 8) {
   const n = strokes.length;
@@ -124,7 +149,7 @@ export function recognize(strokes, rare = () => 0, limit = 8) {
     const last = strokes[to - 1], key = to - from + type;
     if (!cache.has(last)) cache.set(last, new Map());
     const memo = cache.get(last);
-    if (memo.get(key)?.first !== strokes[from]) { const s = strokes.slice(from, to); memo.set(key, { first: strokes[from], box: box(s), list: matches(s, type) }); }
+    if (memo.get(key)?.first !== strokes[from]) { const s = strokes.slice(from, to), all = matches(s, type); memo.set(key, { first: strokes[from], box: box(s), all, list: [...all].sort((a, b) => a[1] - b[1]).slice(0, KEEP) }); }
     return memo.get(key);
   };
   (function walk(from, slot, parts, boxes, cost) {
@@ -154,5 +179,31 @@ export function recognize(strokes, rare = () => 0, limit = 8) {
       }
     }
   })(0, '', [], {}, 0);
+  // Fit the strokes to a block the walk above missed; a letter joined onto its neighbour gets no strokes of its own.
+  const fit = text => {
+    const slots = slotsOf(text);
+    let rows = [{ cost: 0, parts: [], boxes: {} }];
+    for (const [slot, jamo] of slots) {
+      const next = [];
+      rows.forEach((q, from) => {
+        for (let to = from; to <= Math.min(n, from + MAX_STROKES); to++) {
+          const p = to > from && piece(from, to, slot === 'H' || slot === 'V' ? slot : 'C');
+          const cost = q.cost + (p ? p.all.get(jamo) * (W.base + to - from) + W.part + (W.geo * placed(slot, p.box, q.boxes, size)) / size : W.joined);
+          if (!(next[to]?.cost <= cost)) next[to] = { cost, parts: [...q.parts, { slot, jamo, from, to }], boxes: p ? { ...q.boxes, [slot]: p.box } : q.boxes };
+        }
+      });
+      rows = next;
+    }
+    if (rows[n]) found.set(text, { text, cost: rows[n].cost + (slots.length > 1 ? W.rare * rare(text) : 0), parts: rows[n].parts });
+  };
+  const net = look(strokes);
+  for (const text of guesses(net)) if (!found.has(text)) fit(text);
+  const doubt = text => {
+    const [i, v, f] = decompose(text) || (VOWELS.includes(text) ? ['', text, ''] : [text, '', '']);
+    return Math.min(W.cap, net.start[i] + net.vowel[v] + net.final[f]);
+  };
+  const calm = Math.min(...[...found.keys()].map(doubt));
+  // The model never saw half-written letters, so it does not get to judge those.
+  for (const r of found.values()) r.cost += W.net * (r.parts[0].half ? calm : doubt(r.text));
   return [...found.values()].sort((a, b) => a.cost - b.cost).slice(0, limit);
 }

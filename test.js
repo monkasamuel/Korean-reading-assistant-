@@ -39,6 +39,8 @@ for (const i of '가나다라마바사아자차카타파하')
     total++; if (recognize(block(ch), rare)[0].text === ch) right++; else console.log('misread', ch, recognize(block(ch), rare).slice(0, 3).map(r => r.text).join(' '));
   }
 assert.ok(right / total > .95, `recognizer ${right}/${total}`);
+// Joined-up writing: 가 and 나 drawn without lifting the pen.
+for (const ch of '가나') assert.equal(recognize([block(ch).flat()], rare)[0].text, ch, `joined ${ch}`);
 assert.deepEqual(recognize([]), []);
 assert.ok(recognize(CONSONANTS.ㅂ[0].slice(0, 3), rare)[0].parts[0].half, 'half-written ㅂ is marked');
 for (const j in CONSONANTS) assert.ok(recognize(CONSONANTS[j][0], rare).slice(0, 3).some(r => r.text === j), `lone ${j}`);

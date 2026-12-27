@@ -1,7 +1,7 @@
 // The dictionary is large and rarely changes, so it is served from the cache; bump DICT after rebuilding it.
 // Everything else goes to the network first, so a push shows up on the next open, with the cache as offline copy.
 const APP = 'app', DICT = 'dict-1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'recognize.js', 'hangul.js', 'jamo.js', 'learned.js', 'letters.js', 'dictionary.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'recognize.js', 'net.js', 'weights.js', 'hangul.js', 'jamo.js', 'learned.js', 'letters.js', 'dictionary.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES))
   .then(() => caches.open(DICT)).then(async c => await c.match('dict.json') || c.add('dict.json')).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

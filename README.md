@@ -21,6 +21,7 @@ Open http://localhost:8000.
 | File | Job |
 |---|---|
 | `recognize.js` | Splits strokes into letters and scores the possible blocks |
+| `net.js`, `weights.js` | Small image model that judges the whole block, and its trained weights |
 | `jamo.js`, `learned.js` | Letter shapes: textbook ones, and ones taken from real handwriting |
 | `hangul.js` | Builds blocks, Revised Romanization with sound changes |
 | `dictionary.js`, `dict.json` | Lookup, including conjugated verbs and nouns with particles |
@@ -33,4 +34,5 @@ Run `node test.js` after changes. To rebuild the dictionary, see the top of `too
 ## Credits
 
 - Definitions: Korean Learners' Dictionary (한국어기초사전), National Institute of Korean Language, [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/), via [spellcheck-ko](https://github.com/spellcheck-ko/korean-dict-nikl-krdict). `dict.json` is a trimmed conversion under the same licence.
-- Letter shapes in `learned.js`: [Korean Handwriting Strokes](https://huggingface.co/datasets/jbaudanza/korean-handwriting-strokes) by Jonathan Baudanza (hangul.ink), handwriting by Jo YW, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- Letter shapes in `learned.js`, and part of the training data for `weights.js` (shared under the same licence): [Korean Handwriting Strokes](https://huggingface.co/datasets/jbaudanza/korean-handwriting-strokes) by Jonathan Baudanza (hangul.ink), handwriting by Jo YW, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- `weights.js` was also trained on pictures of Korean fonts from [Google Fonts](https://fonts.google.com/?lang=ko_Kore) (SIL Open Font License), including Nanum Pen Script, Gaegu, Hi Melody, Gamja Flower and Poor Story. No font files are included.
