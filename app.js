@@ -191,7 +191,9 @@ function openWord(text) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
-$('choose').onclick = () => $('file').click();
+// Android's picker for a plain image input often leaves out the camera, so it is asked for by name.
+$('camera').onclick = () => { $('file').setAttribute('capture', 'environment'); $('file').click(); };
+$('choose').onclick = () => { $('file').removeAttribute('capture'); $('file').click(); };
 $('file').onchange = async () => {
   const file = $('file').files[0], job = ++photoJob, say = t => { $('photonote').textContent = t; };
   $('file').value = ''; // so the same photo can be picked again

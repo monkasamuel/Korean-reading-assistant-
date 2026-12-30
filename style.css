@@ -78,7 +78,7 @@ nav button[aria-current=page] { color: var(--accent); font-weight: 600; border-c
 .slots .shown { color: var(--soft); }
 .row { display: flex; gap: 8px; justify-content: center; align-items: center; }
 
-#choose { width: 100%; }
+#photo .row button { flex: 1; }
 #shot { position: relative; margin: 0 -14px; line-height: 0; overflow: hidden; }
 #shot canvas { width: 100%; height: auto; }
 #shot button { position: absolute; min-height: 0; padding: 0; border: 2px solid #ffb300; border-radius: 4px; background: #ffb30026; }
