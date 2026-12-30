@@ -5,6 +5,7 @@ import { romanize, compose, decompose } from './hangul.js';
 import { recognize, rarity } from './recognize.js';
 import { CONSONANTS, FLAT, TALL } from './jamo.js';
 import { setEntries, lookup } from './dictionary.js';
+import { findLines, decodeLine, koreanWords } from './photo.js';
 import { NOTES, GROUPS } from './letters.js';
 
 for (const [ko, want] of Object.entries({
@@ -21,6 +22,7 @@ const first = t => { const r = lookup(t); return [...r.exact, ...r.base].map(e =
 for (const [text, want] of Object.entries({
   사람: '사람', 먹었어요: '먹다', 갔어요: '가다', 좋아요: '좋다', 학생은: '학생', 한국에서: '한국', 했어요: '하다', 갈: '가다', 마셔요: '마시다', 추워요: '춥다', 배웠어요: '배우다', 봤어요: '보다', 공부했어요: '공부하다', 기다려요: '기다리다', 도와주세요: '도와주다', 물을: '물', 예뻐요: '예쁘다',
 })) assert.ok(first(text).slice(0, 6).includes(want), `${text} → ${first(text).slice(0, 6)}`);
+for (const w of ['계단', '주의']) assert.ok(first('계단주의').includes(w), w);
 assert.deepEqual(lookup(''), { exact: [], base: [], more: [] });
 
 // Lay textbook letters out as a block and read them back.
@@ -44,5 +46,16 @@ for (const ch of '가나') assert.equal(recognize([block(ch).flat()], rare)[0].t
 assert.deepEqual(recognize([]), []);
 assert.ok(recognize(CONSONANTS.ㅂ[0].slice(0, 3), rare)[0].parts[0].half, 'half-written ㅂ is marked');
 for (const j in CONSONANTS) assert.ok(recognize(CONSONANTS[j][0], rare).slice(0, 3).some(r => r.text === j), `lone ${j}`);
+// Photo reader: a tilted bar is found with its angle, and Hangul runs are split from the rest.
+const bar = new Float32Array(200 * 100);
+for (let y = 0; y < 100; y++) for (let x = 0; x < 200; x++) {
+  const u = (x - 100) * Math.cos(.2) + (y - 50) * Math.sin(.2), v = (y - 50) * Math.cos(.2) - (x - 100) * Math.sin(.2);
+  if (Math.abs(u) < 60 && Math.abs(v) < 8) bar[y * 200 + x] = .9;
+}
+const [line, ...others] = findLines(bar, 200, 100);
+assert.ok(!others.length && Math.abs(line.a - .2) < .05 && Math.abs(line.x - 100) < 2 && Math.abs(line.y - 50) < 2 && line.w > 120, JSON.stringify(line));
+const steps = [1, 1, 0, 1, 2, 3, 0, 2], read = decodeLine(Float32Array.from(steps.flatMap(s => [0, 1, 2, 3].map(k => +(k === s)))), steps.length, ['가', '나']);
+assert.equal(read.map(r => r.c).join(''), '가가나 나');
+assert.deepEqual(koreanWords(read).map(w => w.text), ['가가나', '나']);
 for (const [, list] of GROUPS) for (const j of list) assert.ok(NOTES[j], j);
 console.log(`ok (recognizer ${right}/${total})`);

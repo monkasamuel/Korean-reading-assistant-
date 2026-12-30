@@ -1,20 +1,21 @@
 // The dictionary is large and rarely changes, so it is served from the cache; bump DICT after rebuilding it.
+// The photo reader in ocr/ works the same way under OCR, but is only downloaded when a photo is first opened.
 // Everything else goes to the network first, so a push shows up on the next open, with the cache as offline copy.
-const APP = 'app', DICT = 'dict-1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'recognize.js', 'net.js', 'weights.js', 'hangul.js', 'jamo.js', 'learned.js', 'letters.js', 'dictionary.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const APP = 'app', DICT = 'dict-1', OCR = 'ocr-1';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'recognize.js', 'net.js', 'photo.js', 'weights.js', 'hangul.js', 'jamo.js', 'learned.js', 'letters.js', 'dictionary.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES))
   .then(() => caches.open(DICT)).then(async c => await c.match('dict.json') || c.add('dict.json')).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
-  .then(keys => Promise.all(keys.filter(k => k.startsWith('dict-') && k !== DICT).map(k => caches.delete(k))))
+  .then(keys => Promise.all(keys.filter(k => /^(dict|ocr)-/.test(k) && k !== DICT && k !== OCR).map(k => caches.delete(k))))
   .then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const isDict = url.pathname.endsWith('/dict.json');
+  const kept = url.pathname.endsWith('/dict.json') ? DICT : url.pathname.includes('/ocr/') ? OCR : null;
   e.respondWith((async () => {
-    const cache = await caches.open(isDict ? DICT : APP);
+    const cache = await caches.open(kept || APP);
     const hit = await cache.match(e.request);
-    if (isDict && hit) return hit;
+    if (kept && hit) return hit;
     try {
       const res = await fetch(e.request);
       if (res.ok) e.waitUntil(cache.put(e.request, res.clone()));

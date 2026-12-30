@@ -37,6 +37,17 @@ function stems(p) {
   return [...new Set(out)].sort(byLevel);
 }
 
+// Dictionary words found one after another inside a run-together phrase: 계단주의 → 계단, 주의.
+function pieces(text) {
+  const out = [];
+  for (let k = 0; k < text.length - 1;) {
+    let n = text.length - k, hit = [];
+    for (; n > 1 && !hit.length; n--) { const p = text.slice(k, k + n); hit = [...find(p), ...stems(p)]; if (hit.length) break; }
+    out.push(...hit.slice(0, 2)); k += hit.length ? n : 1;
+  }
+  return out;
+}
+
 /** → { exact: entries for the word itself, base: entries it is built from, more: longer words } */
 export function lookup(text) {
   const word = keyOf(text), hit = find(word);
@@ -45,7 +56,9 @@ export function lookup(text) {
   for (let n = word.length - 1; n > 0 && !hit.length && !base.length; n--) {
     const p = word.slice(0, n);
     // A leftover tail means a noun plus particle, or a longer verb ending.
-    base = [...find(p).filter(e => e[1] !== 'affix' && e[1] !== 'ending'), ...stems(p)].filter((e, k, a) => a.indexOf(e) === k);
+    base = [...find(p).filter(e => e[1] !== 'affix' && e[1] !== 'ending'), ...stems(p)];
+    // One syllable is a weak match, so fuller words further along come before it.
+    if (base.length) base = [...new Set(n > 1 ? [...base, ...pieces(word.slice(n))] : [...pieces(word.slice(n)), ...base])];
   }
   let lo = 0, hi = sorted.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < word) lo = m + 1; else hi = m; }

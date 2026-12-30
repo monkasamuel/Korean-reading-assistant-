@@ -60,7 +60,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 14px; -webkit-over
 nav { display: flex; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav button { flex: 1; border: 0; border-radius: 0; background: none; min-height: 48px; color: var(--soft); border-top: 3px solid transparent; }
 nav button[aria-current=page] { color: var(--accent); font-weight: 600; border-color: var(--accent); }
-.reading #padwrap, .reading #cands, .reading #undo, .reading #clear, .reading #next, [data-view=letters] #padarea, [data-view=practice] #cands, [data-view=practice] #next, [data-view=practice] #meaning { display: none; }
+.reading #padwrap, .reading #cands, .reading #undo, .reading #clear, .reading #next, [data-view=letters] #padarea, [data-view=photo] #padarea, [data-view=practice] #cands, [data-view=practice] #next, [data-view=practice] #meaning { display: none; }
 
 #decks { display: flex; gap: 6px; }
 #decks button { flex: 1; }
@@ -78,12 +78,22 @@ nav button[aria-current=page] { color: var(--accent); font-weight: 600; border-c
 .slots .shown { color: var(--soft); }
 .row { display: flex; gap: 8px; justify-content: center; align-items: center; }
 
+#choose { width: 100%; }
+#shot { position: relative; margin: 0 -14px; line-height: 0; overflow: hidden; }
+#shot canvas { width: 100%; height: auto; }
+#shot button { position: absolute; min-height: 0; padding: 0; border: 2px solid #ffb300; border-radius: 4px; background: #ffb30026; }
+#found div { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#found button { line-height: 1.2; padding: 4px 10px; }
+#found b { display: block; font: 22px var(--ko); }
+#found span { color: var(--soft); font-size: 14px; }
+
 #letters h2 { font-size: 16px; margin: 14px 0 6px; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .grid button { padding: 6px 0; line-height: 1.1; }
 .grid b { display: block; font: 30px var(--ko); }
 .grid span { color: var(--soft); font-size: 14px; }
 dialog { width: min(92vw, 420px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 16px; }
+dialog .bar { position: sticky; bottom: -16px; margin: 8px -16px -16px; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); }
 dialog::backdrop { background: #0008; }
 dialog h2 { margin: 0; font-size: 24px; }
 .strokes { overflow: visible; display: block; margin: 10px auto; width: 180px; height: 180px; fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke: var(--ink); }

@@ -2,6 +2,7 @@ import { recognize, rarity } from './recognize.js';
 import { romanize, decompose, jamoSound, DOUBLES, COMPOUND_VOWELS, CLUSTERS, VOWELS } from './hangul.js';
 import { CONSONANTS, FLAT, TALL } from './jamo.js';
 import { NOTES, GROUPS } from './letters.js';
+import { readPhoto } from './photo.js';
 import { setEntries, allEntries, find, lookup, keyOf } from './dictionary.js';
 
 const $ = id => document.getElementById(id);
@@ -149,15 +150,18 @@ function showMeaning() {
   const text = word.join('');
   if (!text) return;
   setReading(true);
+  $('results').replaceChildren(...meaningOf(text, 'Tap Keep writing, then Undo to fix a block.'));
+  $('top').scrollTop = 0;
+}
+/** What to show for a word: its entries, or why there are none. */
+function meaningOf(text, hint) {
   if (dictState !== 'ready') {
-    fill($('results'), el('p', { className: 'note' }, dictState === 'loading' ? 'Loading the dictionary…' : 'The dictionary did not load. Check your connection.'),
-      dictState === 'failed' ? el('button', { textContent: 'Try again', onclick: loadDict }) : null);
-    return;
+    return [el('p', { className: 'note' }, dictState === 'loading' ? 'Loading the dictionary…' : 'The dictionary did not load. Check your connection.'),
+      ...(dictState === 'failed' ? [el('button', { textContent: 'Try again', onclick: loadDict })] : [])];
   }
   const r = lookup(text), group = (title, list) => list.length ? [el('p', { className: 'group', textContent: title }), ...list.map(entryView)] : [];
-  $('results').replaceChildren(...r.exact.map(entryView), ...group('Built from', r.base), ...group('Words that start this way', r.more));
-  if (!$('results').childNodes.length) $('results').append(el('p', { className: 'note', textContent: `No entry for ${text}. Tap Keep writing, then Undo to fix a block.` }));
-  $('top').scrollTop = 0;
+  const views = [...r.exact.map(entryView), ...group('Built from', r.base), ...group('Words that start this way', r.more)];
+  return views.length ? views : [el('p', { className: 'note', textContent: `No entry for ${text}. ${hint}` })];
 }
 const LEVELS = ['', 'beginner', 'intermediate', 'advanced'];
 function entryView(e) {
@@ -173,6 +177,52 @@ function entryView(e) {
     el('div', {}, el('button', { className: 'icon', textContent: '🔊', 'aria-label': `Hear ${name}`, onclick: () => speak(name) }), star),
     el('ol', {}, ...e[5].map(([gloss, text]) => el('li', {}, gloss || text, gloss && text ? el('p', { textContent: text }) : null))));
 }
+
+// ---------- Photo view ----------
+let photoJob = 0;
+const soundOf = text => romanize(text, find(text)[0]?.[4]);
+function openWord(text) {
+  const sheet = $('sheet');
+  fill(sheet, el('h2', {}, el('span', { lang: 'ko', textContent: text }), ` ${soundOf(text)}`),
+    ...meaningOf(text, 'The photo may have been misread.'),
+    el('div', { className: 'row bar' },
+      el('button', { textContent: '🔊 Hear', onclick: () => speak(text) }),
+      el('button', { className: 'primary', textContent: 'Close', onclick: () => sheet.close() })));
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+}
+$('choose').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0], job = ++photoJob, say = t => { $('photonote').textContent = t; };
+  $('file').value = ''; // so the same photo can be picked again
+  if (!file) return;
+  $('found').replaceChildren(); $('shot').hidden = true;
+  say('Reading the photo… The first time takes longer while the text reader downloads.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { return job === photoJob && say('That file could not be opened as a picture. Try another one.'); }
+  if (job !== photoJob) return;
+  // Phone cameras take far more detail than reading needs.
+  const k = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const shot = el('canvas', { width: Math.round(bitmap.width * k), height: Math.round(bitmap.height * k) });
+  const ctx = shot.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, shot.width, shot.height);
+  bitmap.close();
+  $('shot').replaceChildren(shot); $('shot').hidden = false;
+  try {
+    const lines = await readPhoto(shot);
+    if (job !== photoJob) return;
+    const pct = (v, of) => `${(100 * v / of).toFixed(2)}%`;
+    $('shot').append(...lines.flat().map(w => el('button', { tabIndex: -1, onclick: () => openWord(w.text), 'aria-label': w.text,
+      style: `left:${pct(w.x - w.w / 2, shot.width)};top:${pct(w.y - w.h / 2, shot.height)};width:${pct(w.w, shot.width)};height:${pct(w.h, shot.height)};transform:rotate(${w.a}rad)` })));
+    $('found').replaceChildren(...lines.map(words => el('div', {}, ...words.map(w =>
+      el('button', { onclick: () => openWord(w.text) }, el('b', { lang: 'ko', textContent: w.text }), el('span', { textContent: soundOf(w.text) }))))));
+    say(lines.length ? 'Tap a word in the photo or the list.' : 'No Korean text found. Try a closer, sharper photo.');
+  } catch (err) {
+    console.error('Photo reading failed', err);
+    if (job === photoJob) say('The photo could not be read. If this is your first photo, check your connection and try again.');
+  }
+};
 
 // ---------- Letters view ----------
 /** Stroke-order strokes for any letter, assembling doubles and combined vowels from their parts. */
@@ -290,7 +340,7 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
   clearTimeout(checkTimer);
   view = document.body.dataset.view = b.dataset.go;
   for (const n of document.querySelectorAll('nav button')) n.setAttribute('aria-current', n === b ? 'page' : 'false');
-  for (const id of ['write', 'practice', 'letters']) $(id).hidden = id !== view;
+  for (const id of ['write', 'photo', 'practice', 'letters']) $(id).hidden = id !== view;
   $('top').scrollTop = 0;
   hideMeaning();
   strokes = [];
